@@ -1,0 +1,31 @@
+# Secrets (toutes les variantes de .env, sauf le modèle)
+.env
+.env.*
+!.env.example
+.streamlit/secrets.toml
+
+# Données locales
+*.duckdb
+*.duckdb.wal
+
+# Python / uv
+.venv/
+__pycache__/
+*.pyc
+.ruff_cache/
+.pytest_cache/
+
+# dbt
+dbt/target/
+dbt/logs/
+dbt/dbt_packages/
+
+# Documents de travail privés
+docs/brief.md
+
+# Réglages locaux de l'éditeur
+.vscode/
+
+# MLflow
+mlruns/
+mlartifacts/

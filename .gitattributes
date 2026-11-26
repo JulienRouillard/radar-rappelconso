@@ -1,0 +1,6 @@
+# Fins de ligne LF dans le dépôt (GitHub Actions et Streamlit Cloud tournent sous Linux)
+* text=auto eol=lf
+# Le hook doit rester en LF, sinon `#!/bin/sh` casse et le hook ne s'exécute plus
+.githooks/* text eol=lf
+# Scripts PowerShell en CRLF
+*.ps1 text eol=crlf

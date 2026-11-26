@@ -1,0 +1,29 @@
+#!/bin/sh
+# Garde-fou anti-secret (brief §9) : bloque le commit si un secret est indexé.
+# Activation (une fois par clone) : git config core.hooksPath .githooks
+
+status=0
+
+# 1. Fichiers de secrets indexés (.env et variantes, sauf le modèle ; secrets Streamlit)
+files=$(git diff --cached --name-only --diff-filter=ACMR \
+  | grep -E '(^|/)\.env(\..+)?$|(^|/)\.streamlit/secrets\.toml$' \
+  | grep -v -E '(^|/)\.env\.example$')
+if [ -n "$files" ]; then
+  echo "COMMIT BLOQUÉ : fichier de secrets indexé :" >&2
+  echo "$files" | sed 's/^/  - /' >&2
+  status=1
+fi
+
+# 2. Clé API dans le contenu indexé (clé Anthropic, ou ANTHROPIC_API_KEY écrite en dur)
+pattern='sk-ant-[A-Za-z0-9_-]{20,}|ANTHROPIC_API_KEY[[:space:]]*=[[:space:]]*["'"'"']?[A-Za-z0-9]'
+leaks=$(git grep --cached -l -E "$pattern" -- . ':(exclude).env.example')
+if [ -n "$leaks" ]; then
+  echo "COMMIT BLOQUÉ : clé API détectée dans :" >&2
+  echo "$leaks" | sed 's/^/  - /' >&2
+  status=1
+fi
+
+if [ $status -ne 0 ]; then
+  echo "Retirer le secret (git restore --staged <fichier>) puis recommencer." >&2
+fi
+exit $status
