@@ -33,3 +33,17 @@
 - **Ce que l'IA a bien fait / là où il a fallu corriger :**
   - Bien fait : a repéré que `risques_encourus` était quasi-structuré plutôt que du texte libre, ce qui a évité de prévoir un usage inutile du LLM pour `type_danger` ; a détecté un BOM UTF-8 dupliqué dans l'en-tête du CSV qui corrompait les noms de colonnes.
   - À corriger : premier téléchargement du CSV récupéré non décompressé (flux gzip brut, `curl` sans `--compressed`) ; repéré et corrigé immédiatement.
+
+## 2026-11-27 — Phase 2 : projet dbt (staging)
+
+- **Fait :**
+  - Ajout de `dbt-core` + `dbt-duckdb`, création de `dbt/` (`dbt_project.yml`, `profiles.yml`, source `raw.rappels`).
+  - Modèle `stg_rappels` : typage (dates, entiers), nettoyage (`trim`), renommage de 2 colonnes mal nommées dans la source (`date_date_fin_commercialisation` → `date_fin_commercialisation`, `date_de_fin_de_la_procedure_de_rappel` → `date_fin_procedure_rappel`).
+  - Tests dbt : `unique`/`not_null` sur `numero_fiche`, `not_null` sur les champs clés, `accepted_values` sur `categorie_produit`. Descriptions de colonnes complètes (serviront de contexte à l'agent du chat en phase 5).
+  - `dbt build` et `dbt docs generate` passent.
+- **Décision (et pourquoi) :**
+  - `motif_rappel` passé en test `warn` plutôt que bloquant : 1 fiche sur 19 336 (`a12/01630/24`) a un motif vide dans la source elle-même (vérifié dans le CSV brut, pas un bug de parsing). Une vraie lacune de données doit être visible, pas bloquer le build.
+- **Chiffre clé :** 1 modèle, 7 tests dbt, 6 PASS + 1 WARN.
+- **Ce que l'IA a bien fait / là où il a fallu corriger :**
+  - À corriger : bug important — `profiles.yml` utilisait `path: "../rappelconso.duckdb"`, résolu par dbt-duckdb relativement au dossier **d'où la commande est lancée** (pas `--project-dir`). Lancé depuis la racine du dépôt, ça créait un fichier DuckDB vide un niveau au-dessus du dépôt (dans le dossier utilisateur), d'où l'erreur "schema raw does not exist" malgré une config qui semblait correcte. Diagnostiqué en comparant une connexion DuckDB manuelle identique (qui fonctionnait) à la connexion dbt (qui ne voyait pas le schéma `raw`), puis en retrouvant le fichier parasite créé. Corrigé en mettant un chemin relatif à la racine (`"rappelconso.duckdb"`), cohérent avec l'habitude de toujours lancer les commandes depuis la racine du dépôt. Fichier parasite supprimé.
+  - Bien fait : a vérifié dans le CSV source (pas supposé) que le `motif_rappel` vide était une vraie lacune avant de choisir `warn` plutôt que `error`.

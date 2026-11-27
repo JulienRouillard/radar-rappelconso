@@ -1,0 +1,8 @@
+version: 2
+
+sources:
+  - name: raw
+    schema: raw
+    tables:
+      - name: rappels
+        description: "Export brut RappelConso V2 (DGCCRF), chargé tel quel par ingestion/load_raw.py."

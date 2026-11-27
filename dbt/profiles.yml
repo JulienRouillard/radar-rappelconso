@@ -1,0 +1,7 @@
+rappelconso:
+  target: dev
+  outputs:
+    dev:
+      type: duckdb
+      path: "rappelconso.duckdb"
+      threads: 4

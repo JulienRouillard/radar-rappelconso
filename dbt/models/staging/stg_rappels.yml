@@ -1,0 +1,114 @@
+version: 2
+
+models:
+  - name: stg_rappels
+    description: >
+      Une ligne par fiche de rappel RappelConso (grain vérifié en phase 1 : numero_fiche est
+      une clé unique sur l'export source, pas de dédoublonnage de version nécessaire à ce jour).
+    columns:
+      - name: numero_fiche
+        description: "Identifiant unique de la fiche de rappel (clé naturelle)."
+        data_tests:
+          - unique
+          - not_null
+      - name: numero_version
+        description: "Numéro de version de la fiche (incrémenté à chaque mise à jour par la DGCCRF)."
+      - name: date_publication
+        description: "Date et heure de publication de la fiche."
+        data_tests:
+          - not_null
+      - name: nature_juridique_rappel
+        description: "Nature juridique du rappel (ex. rappel, retrait...)."
+      - name: categorie_produit
+        description: "Catégorie du produit rappelé."
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values:
+                  - "alimentation"
+                  - "appareils électriques, outils"
+                  - "automobiles et moyens de déplacement"
+                  - "autres"
+                  - "bébés-enfants (hors alimentaire)"
+                  - "equipements de communication"
+                  - "hygiène-beauté"
+                  - "maison-habitat"
+                  - "sports-loisirs"
+                  - "vêtements, mode, epi"
+      - name: sous_categorie_produit
+        description: "Sous-catégorie du produit rappelé."
+      - name: marque_produit
+        description: "Marque du produit rappelé."
+      - name: modeles_ou_references
+        description: "Modèles ou références concernés par le rappel."
+      - name: identification_produits
+        description: >
+          Détails d'identification des produits (GTIN, lot, type, date...), valeurs multiples
+          séparées par "|".
+      - name: conditionnements
+        description: "Conditionnements concernés."
+      - name: date_debut_commercialisation
+        description: "Date de début de commercialisation du produit."
+      - name: date_fin_commercialisation
+        description: >
+          Date de fin de commercialisation du produit. Renommé depuis la colonne source
+          date_date_fin_commercialisation (doublon "date_" dans le nom d'origine).
+      - name: temperature_conservation
+        description: "Température de conservation recommandée."
+      - name: marque_salubrite
+        description: "Marque de salubrité (produits d'origine animale)."
+      - name: informations_complementaires
+        description: "Informations complémentaires sur le rappel."
+      - name: zone_geographique_de_vente
+        description: "Zone géographique de vente du produit."
+      - name: distributeurs
+        description: "Distributeurs ayant commercialisé le produit."
+      - name: motif_rappel
+        description: >
+          Motif du rappel, en texte libre. Champ source principal pour l'enrichissement LLM
+          (phase 3). Vide pour 1 fiche sur 19 336 dans la source (a12/01630/24) : lacune réelle
+          des données, pas un bug de parsing.
+        data_tests:
+          - not_null:
+              config:
+                severity: warn
+      - name: risques_encourus
+        description: >
+          Risques encourus : champ à cases à cocher (valeurs combinées séparées par "|"), pas du
+          texte libre (71 valeurs atomiques observées en phase 1). Sert de base à une règle de
+          référence pour le type_danger de la phase 3.
+        data_tests:
+          - not_null
+      - name: preconisations_sanitaires
+        description: "Préconisations sanitaires pour le consommateur."
+      - name: description_complementaire_risque
+        description: "Description complémentaire du risque, en texte libre."
+      - name: conduites_a_tenir_par_le_consommateur
+        description: "Conduite à tenir recommandée au consommateur."
+      - name: numero_contact
+        description: "Numéro de contact pour les consommateurs."
+      - name: modalites_de_compensation
+        description: "Modalités de compensation proposées (remboursement, échange...)."
+      - name: date_fin_procedure_rappel
+        description: >
+          Date de fin de la procédure de rappel. Renommé depuis
+          date_de_fin_de_la_procedure_de_rappel (raccourci).
+      - name: informations_complementaires_publiques
+        description: "Informations complémentaires publiques sur le rappel."
+      - name: liens_vers_les_images
+        description: "Liens vers les images du produit."
+      - name: lien_vers_la_liste_des_produits
+        description: "Lien vers la liste détaillée des produits concernés."
+      - name: lien_vers_la_liste_des_distributeurs
+        description: "Lien vers la liste des distributeurs."
+      - name: lien_vers_affichette_pdf
+        description: "Lien vers l'affichette PDF du rappel."
+      - name: lien_vers_la_fiche_rappel
+        description: "Lien vers la fiche de rappel sur rappel.conso.gouv.fr."
+      - name: rappel_guid
+        description: "Identifiant GUID technique de la fiche (source RappelConso)."
+      - name: libelle
+        description: "Libellé résumé de la fiche."
+      - name: id
+        description: "Identifiant technique interne de la fiche dans l'export Opendatasoft."

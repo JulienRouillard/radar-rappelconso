@@ -20,6 +20,7 @@ __pycache__/
 dbt/target/
 dbt/logs/
 dbt/dbt_packages/
+dbt/.user.yml
 
 # Documents de travail privés
 docs/brief.md

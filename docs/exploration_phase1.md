@@ -17,7 +17,7 @@
 
 | Colonne | Remplissage |
 |---|---|
-| `motif_rappel`, `risques_encourus` | 100 % |
+| `motif_rappel`, `risques_encourus` | ~100 % (1 fiche sur 19 336 a `motif_rappel` vide : lacune réelle de la source) |
 | `preconisations_sanitaires` | 37 % |
 | `description_complementaire_risque` | 25 % |
 
