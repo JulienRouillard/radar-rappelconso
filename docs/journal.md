@@ -53,3 +53,15 @@
 - **Fait :** `mart_rappels` (1 ligne par fiche, colonnes structurées utiles au tableau de bord + `mois_publication`), avec tests `unique`/`not_null` sur `numero_fiche`. `dbt build` : 2 modèles, 10 PASS, 1 WARN (connu).
 - **Décision (et pourquoi) :** mart construit avant la phase 3 (LLM), volontairement sans `type_danger`/`allergenes` qui arriveront plus tard. Pas d'agrégation pré-calculée dans dbt : les groupements (par mois, catégorie...) seront faits côté Streamlit/Plotly à partir de cette table à grain fin, pour éviter de reconstruire des marts d'agrégation dès que les colonnes LLM arriveront.
 - **Chiffre clé :** 13 colonnes, 19 336 lignes, vérifié que l'agrégation par mois fonctionne (ex. 359 fiches en 2026-07).
+
+## 2026-11-27 — Phase 3a/3b : taxonomie et gold set
+
+- **Fait :**
+  - Taxonomie `type_danger` finalisée à partir de l'exploration réelle de `risques_encourus` (12 catégories : les 10 de la liste de départ du brief + 2 nouvelles observées dans les données — `defaut_fabrication_conditionnement` et `risque_environnemental`).
+  - `evals/build_gold_sample.py` : échantillon stratifié de 200 fiches (plancher minimum par `categorie_produit`, pas une simple proportionnelle, pour ne pas écraser les catégories rares), graine fixe pour reproductibilité, coupé ~moitié-moitié dev/test par strate. Écrit dans `evals/gold_extraction.csv` (colonnes `type_danger`/`allergenes` vides, à annoter par Julien).
+- **Décision (et pourquoi) :**
+  - Stratification avec plancher (10 par catégorie, 98 pour l'alimentation) plutôt que proportionnelle stricte : une proportionnelle aurait donné quasi 0 fiche à certaines catégories non alimentaires, alors qu'elles sont les seules à couvrir `defaut_securite` (électrique, mécanique...).
+  - Ordre de priorité fixe retenu pour choisir un `type_danger` unique quand `risques_encourus` contient plusieurs valeurs (ex. "étouffement|risque chimique") : microbiologique > chimique > allergène > corps étranger > sécurité physique > étiquetage > fabrication/conditionnement > environnemental > autre. Donné comme instruction au LLM, qui peut s'en écarter en lisant `motif_rappel`.
+  - Split : 101 dev / 99 test (arrondis par strate), pas exactement 100/100.
+- **Chiffre clé :** 200 fiches (98 alimentation, 18 automobiles, 15 bébés-enfants, 12 maison-habitat, 10 chacune pour 5 autres catégories, 7 équipements de communication).
+- **Reste à faire :** Julien annote `type_danger` et `allergenes` dans `evals/gold_extraction.csv`, sans voir de réponse LLM.
