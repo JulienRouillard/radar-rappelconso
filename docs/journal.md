@@ -65,3 +65,19 @@
   - Split : 101 dev / 99 test (arrondis par strate), pas exactement 100/100.
 - **Chiffre clé :** 200 fiches (98 alimentation, 18 automobiles, 15 bébés-enfants, 12 maison-habitat, 10 chacune pour 5 autres catégories, 7 équipements de communication).
 - **Reste à faire :** Julien annote `type_danger` et `allergenes` dans `evals/gold_extraction.csv`, sans voir de réponse LLM.
+
+## 2026-11-27 — Phase 3b : annotation du gold set (200/200 fiches)
+
+- **Fait :**
+  - `evals/apply_rule_mapping.py` : règle mécanique (mapping `risques_encourus` → `type_danger`, indépendante du LLM) appliquée aux 200 fiches. 183 cas non ambigus remplis automatiquement, 17 cas remontés à Julien (tags vagues, fiches multi-risques, incohérences entre le tag source et le motif).
+  - Les 17 cas discutés et tranchés par Julien (voir détail ci-dessous), sans jamais voir de sortie LLM — seulement les données brutes (`motif_rappel`, `risques_encourus`, `description_complementaire_risque`) et des explications factuelles neutres (ex. ce qu'est une nitrosamine) pour combler un manque de connaissance, pas un jugement de classification.
+  - `evals/gold_extraction.csv` complet : 200/200 fiches avec `type_danger`, `allergenes` rempli pour les cas alimentaires concernés.
+- **Décision (et pourquoi) :**
+  - Annotation 100% à la main refusée d'emblée par Julien (trop long, incertitude sur des termes techniques) → remplacée par un pré-remplissage mécanique (règle SQL, pas LLM) + revue humaine des seuls cas ambigus. Préserve l'indépendance du gold set (toujours aucune réponse LLM vue) tout en réduisant le travail de 200 à 17 décisions réelles.
+  - Plusieurs cas où le tag `risques_encourus` de la source induisait en erreur par rapport au vrai sujet du `motif_rappel` (ex. `2026-10-0069` : tag "listeria" mais le motif ne parle que d'une erreur de date d'étiquetage ; `2026-04-0321` : tags chimiques mais le motif décrit un étiquetage de danger manquant, pas un excès de substance) → classés selon le motif, pas selon le tag brut. Point important : la règle mécanique seule (basée uniquement sur `risques_encourus`) se serait trompée sur au moins 4 des 17 cas.
+  - Allergènes cosmétiques (lilial, lyral, HICC) rencontrés sur des fiches hygiène-beauté : `type_danger = allergene_non_declare` conservé, mais `allergenes` laissé vide — la liste des 14 allergènes du brief vient du règlement UE INCO 1169/2011 (étiquetage alimentaire), les cosmétiques ont leur propre réglementation séparée (UE 1223/2009) et ne rentrent pas dans ce champ.
+  - 1 fiche suspecte identifiée (`2024-02-0211`, motif "test deets") : probable donnée de test de RappelConso, conservée dans le gold set et classée `defaut_securite` (décision de Julien) plutôt que retirée.
+- **Chiffre clé :** 200/200 fiches annotées. Répartition `type_danger` : `defaut_securite` 77, `contaminant_chimique` 52, `listeria` 26, `non_conformite_etiquetage` 8, `salmonelle` 7, `autre_microbiologique` 6, `autre` 6, `allergene_non_declare` 6, `corps_etranger` 5, `e_coli` 3, `defaut_fabrication_conditionnement` 2, `risque_environnemental` 2.
+- **Ce que l'IA a bien fait / là où il a fallu corriger :**
+  - À corriger : première présentation des 17 cas ambigus en paraphrase (sans les données brutes) — Julien ne pouvait pas vérifier par lui-même ; corrigé en montrant systématiquement `motif_rappel`/`risques_encourus`/`description` verbatim à côté de l'explication.
+  - Bien fait : a identifié par lui-même (pas demandé) que l'histamine, les nitrosamines et les phtalates sont des molécules chimiques et non des organismes, que deux fiches hygiène-beauté sortaient du périmètre des 14 allergènes alimentaires, et qu'une fiche ressemblait à une donnée de test.
