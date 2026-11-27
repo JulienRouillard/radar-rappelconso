@@ -22,6 +22,7 @@ dbt/dbt_packages/
 
 # Documents de travail privés
 docs/brief.md
+docs/reprise.md
 
 # Réglages locaux de l'éditeur
 .vscode/
