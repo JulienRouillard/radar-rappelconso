@@ -7,6 +7,7 @@
 # Données locales
 *.duckdb
 *.duckdb.wal
+ingestion/data/
 
 # Python / uv
 .venv/

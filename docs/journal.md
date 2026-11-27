@@ -18,3 +18,18 @@
 - **Ce que l'IA a bien fait / là où il a fallu corriger :**
   - Bien fait : a repéré que le hook risquait de cesser de fonctionner en silence à cause des fins de ligne Windows ; a vérifié le format de la clé API sans jamais l'afficher ; a inspecté le dossier `.vscode/` apparu en cours de route avant de décider de l'exclure.
   - À corriger : avait annoncé que `uv init --bare` créait `.python-version`, ce qui est faux (il fallait ajouter `--pin-python`) ; erreur repérée et corrigée dans la foulée.
+
+## 2026-11-27 — Phase 1 : exploration des données
+
+- **Fait :**
+  - Téléchargement de l'export complet RappelConso V2 (`rappelconso-v2-gtin-espaces`, data.economie.gouv.fr) et chargement dans DuckDB (`raw.rappels`) via `ingestion/load_raw.py`.
+  - Vérification du grain, des 34 colonnes, du taux de remplissage, de la période couverte et de la répartition par catégorie. Détail dans `docs/exploration_phase1.md`.
+  - Exploration du champ `risques_encourus` : en réalité une liste à cocher (71 valeurs atomiques), pas du texte libre.
+- **Décision (et pourquoi) :**
+  - Export CSV retenu plutôt que l'API pour l'historique (API plafonnée à 10 000 lignes/requête) ; l'API servira pour les mises à jour quotidiennes en phase 6.
+  - `rappelconso-v2-gtin-espaces` retenu comme table principale plutôt que `rappelconso-v2-gtin-trie` (exclut les produits sans GTIN).
+  - Pour la phase 3 : approche hybride pour `type_danger` — extrait par le LLM (même appel structuré que `allergenes`/`resume_simple`, donc pas de coût supplémentaire) et comparé à une règle SQL gratuite basée sur `risques_encourus`, pour vérifier que le LLM apporte une vraie valeur. `allergenes` reste entièrement LLM (le nom de l'allergène n'est que dans `motif_rappel`, en texte libre).
+- **Chiffre clé :** 19 336 fiches, 2018-01-19 → 2026-11-26 ; `motif_rappel`/`risques_encourus` remplis à 100 %, `description_complementaire_risque` à 25 % seulement ; `risques_encourus` : 71 valeurs atomiques distinctes.
+- **Ce que l'IA a bien fait / là où il a fallu corriger :**
+  - Bien fait : a repéré que `risques_encourus` était quasi-structuré plutôt que du texte libre, ce qui a évité de prévoir un usage inutile du LLM pour `type_danger` ; a détecté un BOM UTF-8 dupliqué dans l'en-tête du CSV qui corrompait les noms de colonnes.
+  - À corriger : premier téléchargement du CSV récupéré non décompressé (flux gzip brut, `curl` sans `--compressed`) ; repéré et corrigé immédiatement.
