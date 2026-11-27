@@ -47,3 +47,9 @@
 - **Ce que l'IA a bien fait / là où il a fallu corriger :**
   - À corriger : bug important — `profiles.yml` utilisait `path: "../rappelconso.duckdb"`, résolu par dbt-duckdb relativement au dossier **d'où la commande est lancée** (pas `--project-dir`). Lancé depuis la racine du dépôt, ça créait un fichier DuckDB vide un niveau au-dessus du dépôt (dans le dossier utilisateur), d'où l'erreur "schema raw does not exist" malgré une config qui semblait correcte. Diagnostiqué en comparant une connexion DuckDB manuelle identique (qui fonctionnait) à la connexion dbt (qui ne voyait pas le schéma `raw`), puis en retrouvant le fichier parasite créé. Corrigé en mettant un chemin relatif à la racine (`"rappelconso.duckdb"`), cohérent avec l'habitude de toujours lancer les commandes depuis la racine du dépôt. Fichier parasite supprimé.
   - Bien fait : a vérifié dans le CSV source (pas supposé) que le `motif_rappel` vide était une vraie lacune avant de choisir `warn` plutôt que `error`.
+
+## 2026-11-27 — Phase 4 (anticipée) : premier mart
+
+- **Fait :** `mart_rappels` (1 ligne par fiche, colonnes structurées utiles au tableau de bord + `mois_publication`), avec tests `unique`/`not_null` sur `numero_fiche`. `dbt build` : 2 modèles, 10 PASS, 1 WARN (connu).
+- **Décision (et pourquoi) :** mart construit avant la phase 3 (LLM), volontairement sans `type_danger`/`allergenes` qui arriveront plus tard. Pas d'agrégation pré-calculée dans dbt : les groupements (par mois, catégorie...) seront faits côté Streamlit/Plotly à partir de cette table à grain fin, pour éviter de reconstruire des marts d'agrégation dès que les colonnes LLM arriveront.
+- **Chiffre clé :** 13 colonnes, 19 336 lignes, vérifié que l'agrégation par mois fonctionne (ex. 359 fiches en 2026-07).

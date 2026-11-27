@@ -16,3 +16,5 @@ models:
   rappelconso:
     staging:
       +materialized: view
+    marts:
+      +materialized: table

@@ -1,0 +1,38 @@
+version: 2
+
+models:
+  - name: mart_rappels
+    description: >
+      Table d'usage pour le tableau de bord : 1 ligne par fiche de rappel, colonnes structurées
+      uniquement (sans type_danger/allergenes, qui arriveront en phase 3). Les agrégations
+      (par mois, catégorie, marque...) sont faites côté Streamlit/Plotly, pas ici.
+    columns:
+      - name: numero_fiche
+        description: "Identifiant unique de la fiche de rappel."
+        data_tests:
+          - unique
+          - not_null
+      - name: date_publication
+        description: "Date et heure de publication de la fiche."
+      - name: mois_publication
+        description: "Premier jour du mois de publication, pour les graphiques d'évolution mensuelle."
+      - name: categorie_produit
+        description: "Catégorie du produit rappelé."
+      - name: sous_categorie_produit
+        description: "Sous-catégorie du produit rappelé."
+      - name: marque_produit
+        description: "Marque du produit rappelé."
+      - name: nature_juridique_rappel
+        description: "Nature juridique du rappel."
+      - name: motif_rappel
+        description: "Motif du rappel, en texte libre."
+      - name: risques_encourus
+        description: "Risques encourus (valeurs combinées séparées par '|')."
+      - name: date_debut_commercialisation
+        description: "Date de début de commercialisation du produit."
+      - name: date_fin_commercialisation
+        description: "Date de fin de commercialisation du produit."
+      - name: date_fin_procedure_rappel
+        description: "Date de fin de la procédure de rappel."
+      - name: lien_vers_la_fiche_rappel
+        description: "Lien vers la fiche officielle sur rappel.conso.gouv.fr."
