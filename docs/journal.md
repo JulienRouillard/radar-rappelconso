@@ -81,3 +81,21 @@
 - **Ce que l'IA a bien fait / là où il a fallu corriger :**
   - À corriger : première présentation des 17 cas ambigus en paraphrase (sans les données brutes) — Julien ne pouvait pas vérifier par lui-même ; corrigé en montrant systématiquement `motif_rappel`/`risques_encourus`/`description` verbatim à côté de l'explication.
   - Bien fait : a identifié par lui-même (pas demandé) que l'histamine, les nitrosamines et les phtalates sont des molécules chimiques et non des organismes, que deux fiches hygiène-beauté sortaient du périmètre des 14 allergènes alimentaires, et qu'une fiche ressemblait à une donnée de test.
+
+## 2026-11-27 — Phase 3c/3d : extraction LLM, itération du prompt, choix du modèle
+
+- **Fait :**
+  - `enrichment/schema.py` (Pydantic : `type_danger`, `allergenes`, `resume_simple`) et `enrichment/extract.py` : sorties structurées natives du SDK `anthropic` 2.14 (`client.messages.parse(output_format=...)` → `response.parsed_output`), pas de tool-use détourné. Prompt système mis en cache (`cache_control`), confirmé actif (`cache_read_input_tokens` ≈ 2000 dès le 2e appel).
+  - `enrichment/prompts/extraction_v1.md` → `v3.md` : 3 itérations sur le jeu **dev** (101 fiches) avec Haiku. v1 : 90,1%. v2 (allergènes cosmétiques, substance chimique prime sur conséquence physique, exemple risque environnemental) : 96,0%. v3 (substance chimique prime sur défaut de fabrication quand un risque nommé en découle ; allergène seulement si logique d'allergie explicite dans le motif) : 97,0%.
+  - `evals/run_extraction.py` : script d'évaluation réutilisable (reprise sur erreur, pas de double paiement des fiches déjà traitées).
+  - Comparaison finale **Haiku vs Sonnet sur le jeu test** (99 fiches, jamais vu pendant l'itération du prompt) : Haiku 85,9 %, Sonnet 87,9 %. Allergènes : précision et rappel de 100 % pour les deux (3 cas seulement dans le test, échantillon trop petit pour être concluant sur ce point).
+- **Décision (et pourquoi) :**
+  - **Haiku 5.5 retenu** pour l'extraction en production : +2 points d'exactitude pour Sonnet, contre un coût ~14x supérieur (0,14 $ vs 1,97 $ pour 1000 fiches). Le gain ne justifie pas le surcoût.
+  - Analyse d'erreurs sur le jeu dev (10 erreurs en v1) : 8 étaient en fait des erreurs du **gold set** (remplissage mécanique non vu par Julien, ex. tag "autre risque" alors que le motif nomme une substance chimique précise), pas du LLM — corrigées dans `evals/gold_extraction.csv`. Seules 2 révélaient de vrais trous du prompt (corrigés en v2/v3).
+  - Pas de nouvelle itération du prompt sur les erreurs du jeu test (14 erreurs pour Haiku) : ça contaminerait l'évaluation finale. Documenté comme limite connue plutôt que corrigé immédiatement.
+- **Chiffre clé :** dev 90,1→96,0→97,0 % sur 3 versions de prompt. Test : Haiku 85,9 %, Sonnet 87,9 %, coût Sonnet ≈ 14x celui de Haiku.
+- **Limite connue (pour le README, section limites) :** sur le jeu test, 6 des 14 erreurs de Haiku concernent `defaut_securite` mal classé (confondu avec `non_conformite_etiquetage`, `allergene_non_declare`, `corps_etranger`...) — c'est la catégorie la plus hétérogène de la taxonomie (tout risque physique sans substance nommée), donc la plus dure à cerner pour le modèle.
+- **Ce que l'IA a bien fait / là où il a fallu corriger :**
+  - À corriger : premier lancement sur 100 fiches a planté à la 61e (JSON tronqué, `max_tokens` trop bas) sans gestion d'erreur — corrigé (budget plus large, reprise sur erreur, écriture au fil de l'eau).
+  - À corriger : première comparaison Haiku/Sonnet sur les allergènes donnait P=R=33 % à cause d'un bug de normalisation du script de comparaison (accents, `_` vs espace, `œ` non décomposé par `unicodedata`) — les 3 prédictions étaient en réalité toutes correctes une fois le texte normalisé correctement.
+  - Bien fait : a reconnu que les gains de prompt v2→v3 sur le jeu dev touchaient des cas limites avec rendement décroissant, et a proposé d'arrêter l'itération plutôt que de sur-ajuster.

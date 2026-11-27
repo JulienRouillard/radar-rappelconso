@@ -1210,6 +1210,7 @@ dependencies = [
     { name = "dbt-core" },
     { name = "dbt-duckdb" },
     { name = "duckdb" },
+    { name = "pydantic" },
     { name = "python-dotenv" },
 ]
 
@@ -1219,6 +1220,7 @@ requires-dist = [
     { name = "dbt-core", specifier = ">=1.12.7" },
     { name = "dbt-duckdb", specifier = ">=1.11.1" },
     { name = "duckdb", specifier = ">=2.0.1" },
+    { name = "pydantic", specifier = ">=2.14.4" },
     { name = "python-dotenv", specifier = ">=1.2.4" },
 ]
 

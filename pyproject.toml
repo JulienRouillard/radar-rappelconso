@@ -7,5 +7,6 @@ dependencies = [
     "dbt-core>=1.12.7",
     "dbt-duckdb>=1.11.1",
     "duckdb>=2.0.1",
+    "pydantic>=2.14.4",
     "python-dotenv>=1.2.4",
 ]
