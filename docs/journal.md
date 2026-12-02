@@ -166,11 +166,17 @@
   - `ingestion/export_parquet.py` : exporte `mart_rappels` vers `data/marts/mart_rappels.parquet`.
   - `app/agent.py` et `app/streamlit_app.py` : lisent `rappelconso.duckdb` en local si présent, sinon basculent sur le Parquet exporté (nécessaire pour l'appli déployée, qui n'a pas accès au fichier DuckDB complet, exclu de Git).
   - `mart_rappels` : ajout de la colonne `enriched_at` (sert d'indicateur de fraîcheur dans l'appli, sans dépendre d'une deuxième table).
-  - `.github/workflows/daily.yml` : workflow quotidien (cron + déclenchement manuel), qui enchaîne récupération → enrichissement → `dbt build` → export Parquet → commit si changement. La base DuckDB est conservée d'un run à l'autre via le cache GitHub Actions (le dépôt public ne contient que l'export Parquet, pas la base complète).
+  - `.github/workflows/daily.yml` : workflow quotidien (cron + déclenchement manuel), qui enchaîne récupération → `dbt build` ciblé sur `stg_rappels` → enrichissement → `dbt build` complet → export Parquet → commit si changement. La base DuckDB est conservée d'un run à l'autre via le cache GitHub Actions (le dépôt public ne contient que l'export Parquet, pas la base complète).
+  - Secret GitHub `ANTHROPIC_API_KEY` créé et premier run déclenché via l'API GitHub (à la demande explicite de Julien, avec un token d'accès limité à ce seul dépôt).
+  - **Premier run réel : deux échecs puis succès**, chacun corrigé et repoussé avant le run suivant :
+    1. La récupération complète de l'historique (cache vide) pagine par `offset`, que l'API RappelConso plafonne à 10 000 (limite déjà repérée en phase 1, mais pas prise en compte dans ce script écrit plus tard) — corrigé en paginant par curseur sur `date_publication`.
+    2. L'enrichissement interroge la vue dbt `stg_rappels`, qui n'existe pas encore sur un cache vide tant que `dbt build` n'a pas tourné — corrigé en construisant `stg_rappels` juste avant l'étape d'enrichissement plutôt qu'après.
+  - Run suivant : succès complet, historique entièrement récupéré et enrichi, `data/marts/mart_rappels.parquet` mis à jour et commité automatiquement par le workflow.
 - **Décision (et pourquoi) :**
   - Base DuckDB persistée via le cache GitHub Actions plutôt que committée : le brief exclut volontairement les fichiers `.duckdb` du dépôt public. Le premier run (cache vide) doit donc récupérer et enrichir tout l'historique — accepté comme un coût ponctuel, avec garde-fou automatique vers l'API Batch pour ce cas précis.
   - `date_publication` choisi comme signal de mise à jour plutôt qu'un champ de modification (qui n'existe pas dans la source) : limite connue, une correction a posteriori d'une fiche ancienne sans changement de date de publication ne serait pas détectée.
 - **Ce que l'IA a bien fait / là où il a fallu corriger :**
   - Bien fait : vérifié les champs réels de l'API par un appel réel avant d'écrire le script, plutôt que de supposer qu'ils correspondaient au CSV (ce qui était presque vrai, sauf un champ).
   - Bien fait : repéré par anticipation que committer la base complète contredirait une décision déjà prise en phase 0, et proposé le cache GitHub Actions avant d'écrire le workflow plutôt qu'après.
-- **Reste à faire :** ajouter la clé API dans les secrets GitHub, lancer et surveiller le premier run (coût non négligeable, feu vert à redemander), connecter l'appli à Streamlit Community Cloud.
+  - À corriger : les deux échecs du premier run (pagination `offset`, ordre `dbt build`/enrichissement) venaient d'hypothèses non testées en conditions réelles de cache vide — seuls de petits volumes avaient été testés en local avant le passage en CI. Les deux corrigés et validés avant de relancer.
+- **Reste à faire :** connecter l'appli à Streamlit Community Cloud (action de Julien), textes éditoriaux avant mise en ligne.
