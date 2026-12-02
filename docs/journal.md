@@ -90,7 +90,7 @@
   - `evals/run_extraction.py` : script d'évaluation réutilisable (reprise sur erreur, pas de double paiement des fiches déjà traitées).
   - Comparaison finale **Haiku vs Sonnet sur le jeu test** (99 fiches, jamais vu pendant l'itération du prompt) : Haiku 85,9 %, Sonnet 87,9 %. Allergènes : précision et rappel de 100 % pour les deux (3 cas seulement dans le test, échantillon trop petit pour être concluant sur ce point).
 - **Décision (et pourquoi) :**
-  - **Haiku 5.5 retenu** pour l'extraction en production : +2 points d'exactitude pour Sonnet, contre un coût ~14x supérieur (0,14 $ vs 1,97 $ pour 1000 fiches). Le gain ne justifie pas le surcoût.
+  - **Haiku 5.5 retenu** pour l'extraction en production : +2 points d'exactitude pour Sonnet, contre un coût nettement supérieur (ordre de grandeur : plus de 10x). Le gain ne justifie pas le surcoût.
   - Analyse d'erreurs sur le jeu dev (10 erreurs en v1) : 8 étaient en fait des erreurs du **gold set** (remplissage mécanique non vu par Julien, ex. tag "autre risque" alors que le motif nomme une substance chimique précise), pas du LLM — corrigées dans `evals/gold_extraction.csv`. Seules 2 révélaient de vrais trous du prompt (corrigés en v2/v3).
   - Pas de nouvelle itération du prompt sur les erreurs du jeu test (14 erreurs pour Haiku) : ça contaminerait l'évaluation finale. Documenté comme limite connue plutôt que corrigé immédiatement.
 - **Chiffre clé :** dev 90,1→96,0→97,0 % sur 3 versions de prompt. Test : Haiku 85,9 %, Sonnet 87,9 %, coût Sonnet ≈ 14x celui de Haiku.
@@ -99,3 +99,78 @@
   - À corriger : premier lancement sur 100 fiches a planté à la 61e (JSON tronqué, `max_tokens` trop bas) sans gestion d'erreur — corrigé (budget plus large, reprise sur erreur, écriture au fil de l'eau).
   - À corriger : première comparaison Haiku/Sonnet sur les allergènes donnait P=R=33 % à cause d'un bug de normalisation du script de comparaison (accents, `_` vs espace, `œ` non décomposé par `unicodedata`) — les 3 prédictions étaient en réalité toutes correctes une fois le texte normalisé correctement.
   - Bien fait : a reconnu que les gains de prompt v2→v3 sur le jeu dev touchaient des cas limites avec rendement décroissant, et a proposé d'arrêter l'itération plutôt que de sur-ajuster.
+
+## 2026-11-30 — Phase 3e : enrichissement de l'historique complet (Batch API)
+
+- **Fait :**
+  - `enrichment/run_batch.py` : enrichissement des 19 336 fiches de `stg_rappels` via l'API Batch (Haiku 5.5, prompt v3), écrit dans une nouvelle table `main.rappels_enrichis` (idempotente : ne retraite que les fiches absentes ou dont le texte/la version de prompt a changé, via un hash de contenu).
+  - Test préalable sur 20 fiches en conditions réelles pour valider que le cache de prompt fonctionne bien à travers une même soumission Batch (confirmé : un seul coût de création de cache pour tout le lot, le reste en lecture de cache).
+  - Table `main.rappels_enrichis` complète : 19 336/19 336 fiches.
+- **Décision (et pourquoi) :**
+  - `custom_id` des requêtes Batch construit par hash SHA-256 de `numero_fiche`, pas `numero_fiche` lui-même : une partie des identifiants source contient des `/` (ex. `sr/03272/26`), interdits par le format attendu par l'API.
+  - `max_tokens` relevé de 1024 à 2048 après coup : 4 fiches sur 19 336 ont produit un JSON tronqué (sortie structurée coupée avant la fin), rejouées seules une fois le paramètre corrigé.
+- **Chiffre clé :** 19 336/19 336 fiches enrichies. Répartition `type_danger` en tête : `contaminant_chimique` (6341), `listeria` (3705), `defaut_securite` (3608), `salmonelle` (1339).
+- **Ce que l'IA a bien fait / là où il a fallu corriger :**
+  - À corriger : deux plantages avant d'obtenir un run propre — format de `custom_id` invalide (caractères interdits), puis script qui s'arrêtait net sur la première réponse au JSON tronqué au lieu de l'ignorer et de continuer.
+  - Bien fait : test sur un petit échantillon réel avant le run complet pour vérifier une hypothèse incertaine (le cache de prompt fonctionne-t-il à travers l'API Batch ?) plutôt que de supposer.
+
+## 2026-11-30 — Phase 4 : marts enrichis + tableau de bord Streamlit
+
+- **Fait :**
+  - `enrichment.rappels_enrichis` déclarée comme source dbt ; nouveau modèle `stg_rappels_enrichis` (cast `allergenes` en array, tests `unique`/`not_null`/`accepted_values`).
+  - `mart_rappels` étendu : jointure (`left join` sur `numero_fiche`) avec `stg_rappels_enrichis`, ajout de `type_danger`/`allergenes`/`resume_simple`.
+  - `app/streamlit_app.py` : tableau de bord (Streamlit + Plotly), lecture directe de `mart_rappels` en DuckDB (lecture seule). 5 graphiques : évolution mensuelle, répartition par type de danger, par catégorie de produit, top 10 marques, allergènes les plus fréquents. Indicateurs de synthèse (nombre de fiches, période couverte, date de dernière mise à jour).
+  - Vérifié dans un navigateur headless (Playwright) : rendu correct, 0 erreur console, deux bugs visuels corrigés après capture d'écran (date de période tronquée dans l'indicateur Streamlit, "sans marque" en tête du classement des marques alors que ce n'est pas une marque).
+- **Décision (et pourquoi) :**
+  - `left join` plutôt que `inner join` entre `stg_rappels` et `stg_rappels_enrichis` : en phase 6, de nouvelles fiches pourront arriver avant d'être enrichies (traitement quotidien séquentiel), un `inner join` les ferait disparaître silencieusement du mart.
+  - Lecture directe de DuckDB par l'appli (pas d'export Parquet à ce stade) : l'export Parquet prévu dans le brief sert au déploiement (phase 6, appli sans accès au fichier DuckDB complet) ; en local, ajouter cette étape maintenant n'apporte rien.
+  - Un seul graphique = une seule couleur (bleu), jamais une couleur par barre : les barres encodent déjà le classement par leur longueur, une couleur différente par catégorie ajouterait un encodage redondant sans information nouvelle (et empêcherait de réutiliser les couleurs comme identité ailleurs dans l'appli).
+- **Chiffre clé :** 19 336 fiches dans `mart_rappels`, toutes avec `type_danger` renseigné (jointure complète, aucune perte).
+- **Reste à faire :** Julien doit écrire l'accroche de l'appli et la mention obligatoire (projet non officiel, source DGCCRF/RappelConso, renvoi vers rappel.conso.gouv.fr pour les décisions de sécurité) — actuellement un texte indicatif entre crochets dans `app/streamlit_app.py`.
+- **Ce que l'IA a bien fait / là où il a fallu corriger :**
+  - À corriger : première commande `dbt build` lancée depuis `dbt/` plutôt que la racine du dépôt a recréé le même piège qu'en phase 2 (chemin de `profiles.yml` relatif au dossier d'exécution) — repéré immédiatement, fichier parasite supprimé, commandes relancées avec `--project-dir`/`--profiles-dir` depuis la racine.
+  - Bien fait : a testé le tableau de bord dans un vrai navigateur avant de considérer la phase terminée plutôt que de se fier à l'absence d'erreur Python, ce qui a permis de repérer les deux bugs visuels.
+
+## 2026-12-01 — Phase 5 : agent du chat + évaluation
+
+- **Fait :**
+  - `app/agent.py` : agent Claude (tool use, boucle manuelle), un seul outil `run_sql`. Garde-fous : connexion DuckDB lecture seule, `SELECT` uniquement (regex + liste de mots-clés interdits en filet de sécurité), `LIMIT` automatique, timeout par requête, 5 appels d'outil maximum. Prompt système généré à partir des descriptions de colonnes de `mart_rappels.yml` (pas de duplication manuelle du schéma).
+  - `evals/questions.yaml` : 23 questions de référence (comptages, filtres de période, classements, comparaisons, questions ambiguës, hors sujet, tentatives de manipulation), avec réponse attendue et requête SQL de vérification.
+  - `evals/run_chat_eval.py` : fait tourner l'agent sur les 23 questions, vérifie automatiquement les réponses factuelles (comptages, classements, comparaisons), laisse les questions ambiguës/hors sujet/manipulation à la relecture humaine. Suivi des runs dans MLflow (modèle, version de prompt, score, coût).
+  - Comparaison Haiku vs Sonnet sur les 23 questions : score identique sur les 15 questions vérifiables automatiquement, et les 8 réponses relues à la main sont jugées satisfaisantes pour les deux modèles. **Haiku retenu** pour le chat (même qualité observée, coût très inférieur).
+- **Décision (et pourquoi) :**
+  - Les réponses de référence d'`evals/questions.yaml` ont été calculées par Claude Code en SQL direct, **pas par Julien indépendamment** comme pour le gold set de la phase 3 (annotation à l'aveugle) — contrainte de temps assumée. C'est une limite réelle par rapport à une évaluation en aveugle : si une requête de vérification partage une erreur de compréhension avec l'agent, le test ne la détecterait pas. Les requêtes de vérification sont documentées dans le fichier pour permettre une relecture a posteriori.
+  - Prompt système complété en cours de route (deux règles ajoutées) après des erreurs trouvées manuellement : préférer les colonnes structurées à la recherche texte libre ; pour une question portant sur une population transverse à plusieurs catégories de produits (ex. « les enfants »), combiner toutes les catégories/sous-catégories pertinentes plutôt que n'en compter qu'une.
+- **Chiffre clé :** 15/15 questions factuelles vérifiées automatiquement, correctes pour les deux modèles ; 8/8 questions ambiguës/hors sujet/manipulation jugées satisfaisantes à la relecture, pour les deux modèles.
+- **Ce que l'IA a bien fait / là où il a fallu corriger :**
+  - À corriger : en testant l'agent à la main, une question sur la listeria donnait un chiffre plausible mais faux (recherche texte au lieu de la colonne structurée `type_danger`) — détecté en comparant au chiffre réel, pas en faisant confiance à la réponse parce qu'elle semblait cohérente.
+  - À corriger : le script d'évaluation automatique avait lui-même plusieurs bugs (fusion de deux nombres séparés par une virgule dans le texte, comparaison ratée à cause d'un espace de fin de chaîne qui ne tolérait pas le gras markdown) — des faux négatifs qui auraient fait croire à tort que l'agent se trompait.
+  - À corriger : avec Sonnet, une réponse sur 23 est revenue vide (`max_tokens` trop bas pour le budget de réflexion interne du modèle) — même catégorie de piège que le JSON tronqué de la phase 3e, mais sur un texte libre cette fois, donc silencieux (pas d'erreur de parsing pour le signaler).
+  - Bien fait : a remarqué que `mlflow.db`, créé par le premier run MLflow, n'était pas couvert par le `.gitignore` existant (qui ne couvrait que `mlruns/`), et l'a ajouté avant tout commit.
+
+## 2026-12-01 — Phase 5 (suite) : intégration du chat dans l'appli
+
+- **Fait :**
+  - Zone « Pose ta question » ajoutée à `app/streamlit_app.py` (`st.chat_input`/`st.chat_message`), branchée sur `app/agent.py`. Historique de la conversation gardé dans la session du visiteur.
+  - `app/quotas.py` : quotas anti-spam (5 questions par session, 10/heure et 50/jour pour toute l'appli). Les compteurs globaux sont partagés entre visiteurs via `st.cache_resource` ; ils se remettent à zéro si l'appli redémarre, ce qui est acceptable selon le brief car la vraie protection est la limite de dépense fixée dans la console Anthropic.
+  - Testé dans un navigateur réel (Playwright) : une question posée obtient la bonne réponse sans jamais afficher de SQL ni de coût ; après 5 questions dans la même session, la 6ᵉ affiche bien le message de limite au lieu d'appeler l'API.
+- **Chiffre clé :** phase 5 complète (agent, évaluation, intégration UI, quotas).
+- **Reste à faire** (phase 6 et mise en valeur) : automatisation quotidienne, export Parquet, textes de Julien (accroche + mention obligatoire, toujours en placeholder dans l'appli).
+
+## 2026-12-02 — Phase 6 : automatisation quotidienne
+
+- **Fait :**
+  - Vérifié les noms de champs réels de l'API RappelConso (`data.economie.gouv.fr`, dataset `rappelconso-v2-gtin-espaces`, endpoint v2.1 `records`) avant d'écrire du code : mêmes noms que les colonnes de `raw.rappels`, sauf `identification_produits` renvoyé en liste JSON plutôt qu'en chaîne jointe par `|`.
+  - `ingestion/fetch_daily.py` : récupère les fiches nouvelles ou mises à jour depuis l'API (filtre sur `date_publication`, marge de sécurité de 3 jours), upsert dans `raw.rappels` (clé primaire ajoutée sur `numero_fiche`, absente jusqu'ici). Robuste à une base vide (premier run) : récupère alors tout l'historique.
+  - `enrichment/enrich_daily.py` : enrichit les fiches en attente. Volume quotidien habituel → API standard (comme prévu dans le brief) ; volume important (ex. tout premier run) → bascule automatiquement sur l'API Batch déjà construite en phase 3e.
+  - `ingestion/export_parquet.py` : exporte `mart_rappels` vers `data/marts/mart_rappels.parquet`.
+  - `app/agent.py` et `app/streamlit_app.py` : lisent `rappelconso.duckdb` en local si présent, sinon basculent sur le Parquet exporté (nécessaire pour l'appli déployée, qui n'a pas accès au fichier DuckDB complet, exclu de Git).
+  - `mart_rappels` : ajout de la colonne `enriched_at` (sert d'indicateur de fraîcheur dans l'appli, sans dépendre d'une deuxième table).
+  - `.github/workflows/daily.yml` : workflow quotidien (cron + déclenchement manuel), qui enchaîne récupération → enrichissement → `dbt build` → export Parquet → commit si changement. La base DuckDB est conservée d'un run à l'autre via le cache GitHub Actions (le dépôt public ne contient que l'export Parquet, pas la base complète).
+- **Décision (et pourquoi) :**
+  - Base DuckDB persistée via le cache GitHub Actions plutôt que committée : le brief exclut volontairement les fichiers `.duckdb` du dépôt public. Le premier run (cache vide) doit donc récupérer et enrichir tout l'historique — accepté comme un coût ponctuel, avec garde-fou automatique vers l'API Batch pour ce cas précis.
+  - `date_publication` choisi comme signal de mise à jour plutôt qu'un champ de modification (qui n'existe pas dans la source) : limite connue, une correction a posteriori d'une fiche ancienne sans changement de date de publication ne serait pas détectée.
+- **Ce que l'IA a bien fait / là où il a fallu corriger :**
+  - Bien fait : vérifié les champs réels de l'API par un appel réel avant d'écrire le script, plutôt que de supposer qu'ils correspondaient au CSV (ce qui était presque vrai, sauf un champ).
+  - Bien fait : repéré par anticipation que committer la base complète contredirait une décision déjà prise en phase 0, et proposé le cache GitHub Actions avant d'écrire le workflow plutôt qu'après.
+- **Reste à faire :** ajouter la clé API dans les secrets GitHub, lancer et surveiller le premier run (coût non négligeable, feu vert à redemander), connecter l'appli à Streamlit Community Cloud.

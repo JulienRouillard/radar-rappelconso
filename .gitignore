@@ -32,3 +32,4 @@ docs/reprise.md
 # MLflow
 mlruns/
 mlartifacts/
+mlflow.db

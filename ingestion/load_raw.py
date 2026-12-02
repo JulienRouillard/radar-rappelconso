@@ -18,6 +18,7 @@ con.execute("""
         delim=';', header=true, quote='"', all_varchar=true
     )
 """)
+con.execute("ALTER TABLE raw.rappels ADD PRIMARY KEY (numero_fiche)")
 
 count = con.execute("SELECT count(*) FROM raw.rappels").fetchone()[0]
 print(f"raw.rappels : {count} lignes")
