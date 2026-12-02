@@ -1,0 +1,46 @@
+version: 2
+
+models:
+  - name: stg_rappels_enrichis
+    description: >
+      Une ligne par fiche, sortie de l'enrichissement LLM (phase 3 : type_danger, allergenes,
+      resume_simple). Produite par enrichment/run_batch.py, idempotente.
+    columns:
+      - name: numero_fiche
+        description: "Identifiant unique de la fiche de rappel (clé naturelle, partagée avec stg_rappels)."
+        data_tests:
+          - unique
+          - not_null
+      - name: type_danger
+        description: "Catégorie unique de danger principal, déterminée par le LLM (voir enrichment/prompts/extraction_v3.md)."
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values:
+                  - "listeria"
+                  - "salmonelle"
+                  - "e_coli"
+                  - "autre_microbiologique"
+                  - "allergene_non_declare"
+                  - "contaminant_chimique"
+                  - "corps_etranger"
+                  - "defaut_securite"
+                  - "non_conformite_etiquetage"
+                  - "defaut_fabrication_conditionnement"
+                  - "risque_environnemental"
+                  - "autre"
+      - name: allergenes
+        description: >
+          Liste des allergènes réglementaires UE concernés (vide si type_danger != allergene_non_declare,
+          ou si l'allergène est hors du champ alimentaire).
+      - name: resume_simple
+        description: "Résumé en une phrase, en français courant, pour l'affichage dans l'appli."
+        data_tests:
+          - not_null
+      - name: modele_llm
+        description: "Modèle Claude utilisé pour cette extraction (ex. claude-haiku-5-5)."
+      - name: prompt_version
+        description: "Version du prompt d'extraction utilisée (enrichment/prompts/)."
+      - name: enriched_at
+        description: "Horodatage de l'enrichissement."

@@ -6,3 +6,9 @@ sources:
     tables:
       - name: rappels
         description: "Export brut RappelConso V2 (DGCCRF), chargé tel quel par ingestion/load_raw.py."
+
+  - name: enrichment
+    schema: enrichment
+    tables:
+      - name: rappels_enrichis
+        description: "Sortie LLM par fiche (type_danger, allergenes, resume_simple), produite par enrichment/run_batch.py (API Batch, idempotent)."

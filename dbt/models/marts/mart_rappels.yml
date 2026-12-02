@@ -4,7 +4,7 @@ models:
   - name: mart_rappels
     description: >
       Table d'usage pour le tableau de bord : 1 ligne par fiche de rappel, colonnes structurées
-      uniquement (sans type_danger/allergenes, qui arriveront en phase 3). Les agrégations
+      + l'enrichissement LLM (type_danger, allergenes, resume_simple). Les agrégations
       (par mois, catégorie, marque...) sont faites côté Streamlit/Plotly, pas ici.
     columns:
       - name: numero_fiche
@@ -36,3 +36,11 @@ models:
         description: "Date de fin de la procédure de rappel."
       - name: lien_vers_la_fiche_rappel
         description: "Lien vers la fiche officielle sur rappel.conso.gouv.fr."
+      - name: type_danger
+        description: "Catégorie unique de danger principal, déterminée par le LLM (phase 3)."
+      - name: allergenes
+        description: "Liste des allergènes réglementaires UE concernés, si applicable."
+      - name: resume_simple
+        description: "Résumé en une phrase, en français courant, pour l'affichage dans l'appli."
+      - name: enriched_at
+        description: "Horodatage du dernier enrichissement LLM de la fiche (sert d'indicateur de fraîcheur des données dans l'appli)."
