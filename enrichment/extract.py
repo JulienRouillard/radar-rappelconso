@@ -19,13 +19,17 @@ MODEL_SONNET = "claude-sonnet-5-5"
 client = anthropic.Anthropic(api_key=os.environ["ANTHROPIC_API_KEY"])
 
 
-def extract_one(row: dict, model: str = MODEL_HAIKU) -> dict:
-    user_content = (
+def build_user_content(row: dict) -> str:
+    return (
         f"categorie_produit: {row['categorie_produit']}\n"
         f"motif_rappel: {row['motif_rappel']}\n"
         f"risques_encourus: {row['risques_encourus']}\n"
         f"description_complementaire_risque: {row.get('description_complementaire_risque', '')}"
     )
+
+
+def extract_one(row: dict, model: str = MODEL_HAIKU) -> dict:
+    user_content = build_user_content(row)
 
     response = client.messages.parse(
         model=model,
