@@ -38,6 +38,9 @@ jobs:
       - name: Récupérer les nouvelles fiches (ou l'historique complet si premier run)
         run: uv run python ingestion/fetch_daily.py
 
+      - name: dbt build (stg_rappels, nécessaire à l'enrichissement)
+        run: uv run dbt build --select stg_rappels --project-dir dbt --profiles-dir dbt
+
       - name: Enrichir les nouvelles fiches
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
