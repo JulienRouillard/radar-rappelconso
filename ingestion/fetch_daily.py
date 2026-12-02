@@ -29,21 +29,26 @@ COLUMNS = [
 
 
 def fetch_new_records(cutoff_iso: str) -> list[dict]:
+    # Pagine par date_publication (curseur) plutôt que par offset : l'API Opendatasoft
+    # refuse les offsets au-delà de 10000, atteints lors d'une récupération complète.
     records = []
-    offset = 0
+    seen_ids: set[str] = set()
     while True:
         resp = requests.get(API_URL, params={
-            "where": f"date_publication > date'{cutoff_iso}'",
+            "where": f"date_publication >= date'{cutoff_iso}'",
             "order_by": "date_publication asc",
             "limit": PAGE_SIZE,
-            "offset": offset,
         })
         resp.raise_for_status()
         results = resp.json()["results"]
-        records.extend(results)
+        new_results = [r for r in results if r["numero_fiche"] not in seen_ids]
+        if not new_results:
+            break
+        records.extend(new_results)
+        seen_ids.update(r["numero_fiche"] for r in new_results)
+        cutoff_iso = results[-1]["date_publication"]
         if len(results) < PAGE_SIZE:
             break
-        offset += PAGE_SIZE
         time.sleep(0.2)
     return records
 
