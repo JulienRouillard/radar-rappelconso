@@ -1,6 +1,7 @@
 from pathlib import Path
 
 import duckdb
+import pandas as pd
 import plotly.express as px
 import streamlit as st
 
@@ -94,6 +95,20 @@ def style_fig(fig, horizontal=False):
     return fig
 
 
+def render_chart(chart: dict) -> None:
+    df = pd.DataFrame(chart["data"])
+    cat_col, val_col = chart["categorie_colonne"], chart["valeur_colonne"]
+    if chart["chart_type"] == "evolution":
+        fig = style_fig(px.line(df, x=cat_col, y=val_col, markers=True,
+                                 labels={cat_col: "", val_col: ""}, color_discrete_sequence=[BLUE]))
+    else:
+        fig = style_fig(px.bar(df.sort_values(val_col), x=val_col, y=cat_col, orientation="h",
+                                labels={val_col: "", cat_col: ""}, color_discrete_sequence=[BLUE]),
+                         horizontal=True)
+    fig.update_layout(title=chart["title"])
+    st.plotly_chart(fig, width="stretch")
+
+
 st.set_page_config(page_title="Radar RappelConso", layout="wide")
 
 st.title("Radar RappelConso")
@@ -167,13 +182,15 @@ st.caption(
 if "chat_history" not in st.session_state:
     st.session_state.chat_history = []
 
-for role, content in st.session_state.chat_history:
-    with st.chat_message(role):
-        st.markdown(content)
+for msg in st.session_state.chat_history:
+    with st.chat_message(msg["role"]):
+        st.markdown(msg["content"])
+        for chart in msg.get("charts", []):
+            render_chart(chart)
 
 question = st.chat_input("Ta question sur les rappels de produits")
 if question:
-    st.session_state.chat_history.append(("user", question))
+    st.session_state.chat_history.append({"role": "user", "content": question, "charts": []})
     with st.chat_message("user"):
         st.markdown(question)
 
@@ -181,10 +198,13 @@ if question:
     with st.chat_message("assistant"):
         if not allowed:
             st.markdown(limit_message)
-            answer = limit_message
+            answer, charts = limit_message, []
         else:
-            history = [{"role": role, "content": content} for role, content in st.session_state.chat_history[:-1]]
+            history = [{"role": m["role"], "content": m["content"]} for m in st.session_state.chat_history[:-1]]
             with st.spinner("Je cherche..."):
-                answer = agent_ask(question, model=MODEL_HAIKU, history=history)["answer"]
+                result = agent_ask(question, model=MODEL_HAIKU, history=history)
+            answer, charts = result["answer"], result["charts"]
             st.markdown(answer)
-    st.session_state.chat_history.append(("assistant", answer))
+            for chart in charts:
+                render_chart(chart)
+    st.session_state.chat_history.append({"role": "assistant", "content": answer, "charts": charts})
