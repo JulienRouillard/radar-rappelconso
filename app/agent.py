@@ -129,9 +129,9 @@ def connect_db() -> duckdb.DuckDBPyConnection:
     return con
 
 
-def ask(question: str, model: str = MODEL_HAIKU) -> dict:
+def ask(question: str, model: str = MODEL_HAIKU, history: list[dict] | None = None) -> dict:
     con = connect_db()
-    messages = [{"role": "user", "content": question}]
+    messages = (history or []) + [{"role": "user", "content": question}]
     usage = {"input_tokens": 0, "output_tokens": 0, "cache_read_input_tokens": 0, "cache_creation_input_tokens": 0}
     n_tool_calls = 0
 

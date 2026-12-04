@@ -183,7 +183,8 @@ if question:
             st.markdown(limit_message)
             answer = limit_message
         else:
+            history = [{"role": role, "content": content} for role, content in st.session_state.chat_history[:-1]]
             with st.spinner("Je cherche..."):
-                answer = agent_ask(question, model=MODEL_HAIKU)["answer"]
+                answer = agent_ask(question, model=MODEL_HAIKU, history=history)["answer"]
             st.markdown(answer)
     st.session_state.chat_history.append(("assistant", answer))
