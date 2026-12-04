@@ -117,7 +117,7 @@ st.subheader("Évolution mensuelle du nombre de rappels")
 fig = px.line(data["par_mois"], x="mois_publication", y="n", markers=True,
               labels={"mois_publication": "", "n": "Nombre de rappels"},
               color_discrete_sequence=[BLUE])
-st.plotly_chart(style_fig(fig), use_container_width=True)
+st.plotly_chart(style_fig(fig), width='stretch')
 
 col_a, col_b = st.columns(2)
 
@@ -128,7 +128,7 @@ with col_a:
     fig = px.bar(df.sort_values("n"), x="n", y="label", orientation="h",
                  labels={"n": "Nombre de rappels", "label": ""},
                  color_discrete_sequence=[BLUE])
-    st.plotly_chart(style_fig(fig, horizontal=True), use_container_width=True)
+    st.plotly_chart(style_fig(fig, horizontal=True), width='stretch')
 
 with col_b:
     st.subheader("Rappels par catégorie de produit")
@@ -136,7 +136,7 @@ with col_b:
     fig = px.bar(df.sort_values("n"), x="n", y="categorie_produit", orientation="h",
                  labels={"n": "Nombre de rappels", "categorie_produit": ""},
                  color_discrete_sequence=[BLUE])
-    st.plotly_chart(style_fig(fig, horizontal=True), use_container_width=True)
+    st.plotly_chart(style_fig(fig, horizontal=True), width='stretch')
 
 col_c, col_d = st.columns(2)
 
@@ -146,7 +146,7 @@ with col_c:
     fig = px.bar(df.sort_values("n"), x="n", y="marque_produit", orientation="h",
                  labels={"n": "Nombre de rappels", "marque_produit": ""},
                  color_discrete_sequence=[BLUE])
-    st.plotly_chart(style_fig(fig, horizontal=True), use_container_width=True)
+    st.plotly_chart(style_fig(fig, horizontal=True), width='stretch')
 
 with col_d:
     st.subheader("Allergènes les plus fréquents")
@@ -154,7 +154,7 @@ with col_d:
     fig = px.bar(df.sort_values("n"), x="n", y="allergene", orientation="h",
                  labels={"n": "Nombre de rappels", "allergene": ""},
                  color_discrete_sequence=[BLUE])
-    st.plotly_chart(style_fig(fig, horizontal=True), use_container_width=True)
+    st.plotly_chart(style_fig(fig, horizontal=True), width='stretch')
 
 st.divider()
 
