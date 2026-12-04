@@ -5,6 +5,7 @@ select
     r.categorie_produit,
     r.sous_categorie_produit,
     r.marque_produit,
+    r.libelle,
     r.nature_juridique_rappel,
     r.motif_rappel,
     r.risques_encourus,

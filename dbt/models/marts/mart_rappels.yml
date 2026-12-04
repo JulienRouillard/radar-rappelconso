@@ -22,6 +22,8 @@ models:
         description: "Sous-catégorie du produit rappelé."
       - name: marque_produit
         description: "Marque du produit rappelé."
+      - name: libelle
+        description: "Nom/libellé du produit rappelé (ex. \"tarte 3 fromages\")."
       - name: nature_juridique_rappel
         description: "Nature juridique du rappel."
       - name: motif_rappel
